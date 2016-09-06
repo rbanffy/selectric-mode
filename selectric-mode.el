@@ -89,6 +89,7 @@ Selectric typewriter."
   ;; The indicator for the mode line.
   :lighter " Selectric"
   :group 'selectric
+  :keymap selectric-mode-map
 
   (if selectric-mode
       (progn
