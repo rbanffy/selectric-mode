@@ -28,6 +28,15 @@
 
 ;;; Code:
 
+(defgroup selectric nil
+  "Options for Selectric typewriter sounds."
+  :group 'multimedia)
+
+(defcustom selectric-margin-bell t
+  "Whether to ring the bell when typing crosses the fill column."
+  :type 'boolean
+  :group 'selectric)
+
 (defconst selectric-files-path (file-name-directory load-file-name))
 
 (defvar selectric-mode-map (make-sparse-keymap) "Selectric mode's keymap.")
@@ -35,6 +44,9 @@
 (defvar selectric-affected-bindings-list
   '("<up>" "<down>" "<right>" "<left>" "DEL" "C-d")
   "The keys that make a carriage movement sound.")
+
+(defvar-local selectric--previous-column nil
+  "Column where the current command started.")
 
 (defun selectric-make-sound (sound-file-name)
   "Play sound from file SOUND-FILE-NAME using platform-appropriate program."
@@ -44,11 +56,17 @@
 
 (defun selectric-type-sound ()
   "Make the sound of the printing element hitting the paper."
-  (progn
-    (selectric-make-sound (format "%sselectric-type.wav" selectric-files-path))
-    (unless (minibufferp)
-      (if (= (current-column) (current-fill-column))
-          (selectric-make-sound (format "%sping.wav" selectric-files-path))))))
+  (selectric-make-sound (format "%sselectric-type.wav" selectric-files-path))
+  (when (and selectric-margin-bell
+             (not (minibufferp))
+             selectric--previous-column
+             (< selectric--previous-column (current-fill-column))
+             (>= (current-column) (current-fill-column)))
+    (selectric-make-sound (format "%sping.wav" selectric-files-path))))
+
+(defun selectric-record-column ()
+  "Record point's column before the current command."
+  (setq selectric--previous-column (current-column)))
 
 (defun selectric-move-sound ()
   "Make the carriage movement sound."
@@ -84,10 +102,12 @@ Selectric typewriter."
   (if selectric-mode
       (progn
         (add-hook 'pre-command-hook 'selectric-maybe-move-sound)
+        (add-hook 'pre-command-hook 'selectric-record-column)
         (add-hook 'post-self-insert-hook 'selectric-type-sound)
         (selectric-type-sound))
     (progn
       (remove-hook 'pre-command-hook 'selectric-maybe-move-sound)
+      (remove-hook 'pre-command-hook 'selectric-record-column)
       (remove-hook 'post-self-insert-hook 'selectric-type-sound)
       (selectric-move-sound)))
   )

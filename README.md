@@ -34,6 +34,9 @@ And then activate/deactivate with M-x `selectric-mode`. When it's
 activated, you'll hear a typing sound for confirmation. When it
 deactivates, you'll hear a carriage movement sound instead.
 
+By default, the margin bell rings when text crosses `fill-column`. Set
+`selectric-margin-bell` to `nil` to disable it.
+
 Alternatively, you can install it from [MELPA](https://melpa.org).To
 install it, type <kbd>M-x package-install [ret] selectric-mode</kbd>
 

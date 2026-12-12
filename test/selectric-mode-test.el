@@ -28,9 +28,11 @@
           (progn
             (selectric-mode 1)
             (should (memq #'selectric-maybe-move-sound pre-command-hook))
+            (should (memq #'selectric-record-column pre-command-hook))
             (should (memq #'selectric-type-sound post-self-insert-hook))
             (selectric-mode -1)
             (should-not (memq #'selectric-maybe-move-sound pre-command-hook))
+            (should-not (memq #'selectric-record-column pre-command-hook))
             (should-not (memq #'selectric-type-sound post-self-insert-hook)))
         (selectric-mode -1)))))
 
@@ -76,9 +78,9 @@
             (should-not (global-key-binding (kbd "<f13>"))))
         (selectric-mode -1)))))
 
-;; At the fill column, an insertion should play the normal type sound followed
-;; by the margin bell. The temp buffer supplies a deterministic column.
-(ert-deftest selectric-mode-test-type-sound ()
+;; Crossing the fill column should play the normal type sound followed by the
+;; margin bell, even when a single insertion moves beyond the margin.
+(ert-deftest selectric-mode-test-type-sound-crosses-margin ()
   (let ((played nil))
     (cl-letf (((symbol-function 'selectric-make-sound)
                (lambda (file)
@@ -87,12 +89,49 @@
                (lambda (&optional _buffer) nil)))
       (with-temp-buffer
         (let ((fill-column 1))
-          (insert "x")
+          (selectric-record-column)
+          (insert "xy")
           (selectric-type-sound)))
       (should (equal played
                      (list (expand-file-name "ping.wav"
                                              selectric-files-path)
                            (expand-file-name "selectric-type.wav"
+                                             selectric-files-path)))))))
+
+;; Once the margin has been crossed, typing farther on the line must not ring
+;; repeatedly.
+(ert-deftest selectric-mode-test-type-sound-does-not-ring-past-margin ()
+  (let ((played nil))
+    (cl-letf (((symbol-function 'selectric-make-sound)
+               (lambda (file)
+                 (push file played)))
+              ((symbol-function 'minibufferp)
+               (lambda (&optional _buffer) nil)))
+      (with-temp-buffer
+        (let ((fill-column 1))
+          (insert "xy")
+          (selectric-record-column)
+          (insert "z")
+          (selectric-type-sound)))
+      (should (equal played
+                     (list (expand-file-name "selectric-type.wav"
+                                             selectric-files-path)))))))
+
+(ert-deftest selectric-mode-test-margin-bell-can-be-disabled ()
+  (let ((played nil)
+        (selectric-margin-bell nil))
+    (cl-letf (((symbol-function 'selectric-make-sound)
+               (lambda (file)
+                 (push file played)))
+              ((symbol-function 'minibufferp)
+               (lambda (&optional _buffer) nil)))
+      (with-temp-buffer
+        (let ((fill-column 1))
+          (selectric-record-column)
+          (insert "x")
+          (selectric-type-sound)))
+      (should (equal played
+                     (list (expand-file-name "selectric-type.wav"
                                              selectric-files-path)))))))
 
 ;; Minibuffer input is still typing, but the margin bell should not distract
