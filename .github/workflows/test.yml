@@ -17,10 +17,10 @@ jobs:
           - "30.2"
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Set up Emacs
-        uses: purcell/setup-emacs@master
+        uses: purcell/setup-emacs@v8
         with:
           version: ${{ matrix.emacs-version }}
 
