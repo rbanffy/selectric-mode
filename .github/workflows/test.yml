@@ -17,7 +17,7 @@ jobs:
           - "30.2"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up Emacs
         uses: purcell/setup-emacs@master
