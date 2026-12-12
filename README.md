@@ -39,3 +39,11 @@ install it, type <kbd>M-x package-install [ret] selectric-mode</kbd>
 
 ![selectric-mode on
 MELPA](https://raw.githubusercontent.com/wiki/rbanffy/selectric-mode/melpa.png)
+
+## Testing
+
+Run the byte compiler, ERT test suite, and documentation checks with:
+
+```sh
+make check
+```
