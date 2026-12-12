@@ -61,6 +61,21 @@
                            sound-files))))
       (selectric-mode -1))))
 
+;; Unbound affected keys must remain unbound.  Replaying a saved nil binding
+;; with `call-interactively' used to fail when such a key was pressed.
+(ert-deftest selectric-mode-test-preserves-unbound-key ()
+  (let ((selectric-mode nil)
+        (selectric-affected-bindings-list '("<f13>")))
+    (cl-letf (((symbol-function 'selectric-make-sound) #'ignore))
+      (unwind-protect
+          (progn
+            (should-not (global-key-binding (kbd "<f13>")))
+            (selectric-mode 1)
+            (should-not (global-key-binding (kbd "<f13>")))
+            (selectric-mode -1)
+            (should-not (global-key-binding (kbd "<f13>"))))
+        (selectric-mode -1)))))
+
 ;; At the fill column, an insertion should play the normal type sound followed
 ;; by the margin bell. The temp buffer supplies a deterministic column.
 (ert-deftest selectric-mode-test-type-sound ()
