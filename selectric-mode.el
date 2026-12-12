@@ -4,7 +4,7 @@
 ;; Maintainer: Ricardo Banffy <rbanffy@gmail.com>
 ;; URL: https://github.com/rbanffy/selectric-mode
 ;; Keywords: multimedia, convenience, typewriter, selectric
-;; Version: 1.4.2
+;; Version: 1.4.3
 
 ;; Copyright (C) 2015-2020  Ricardo Bánffy
 
