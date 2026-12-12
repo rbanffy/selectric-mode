@@ -34,15 +34,7 @@
 
 (defvar selectric-affected-bindings-list
   '("<up>" "<down>" "<right>" "<left>" "DEL" "C-d")
-  "The keys we'll override.")
-
-(defvar selectric-saved-bindings (make-hash-table :test 'equal)
-  "The hash map where we'll save the key bindings.")
-
-(defun selectric-save-bindings (keys hashmap)
-  "Save the key-bindings of the keys in KEYS into HASHMAP."
-  (dolist (key keys)
-    (puthash key (key-binding (kbd key)) hashmap)))
+  "The keys that make a carriage movement sound.")
 
 (defun selectric-make-sound (sound-file-name)
   "Play sound from file SOUND-FILE-NAME using platform-appropriate program."
@@ -61,6 +53,15 @@
 (defun selectric-move-sound ()
   "Make the carriage movement sound."
   (selectric-make-sound (format "%sselectric-move.wav" selectric-files-path)))
+
+(defun selectric-maybe-move-sound ()
+  "Play the carriage sound when an affected key invoked this command."
+  (let ((keys (this-single-command-keys)))
+    (when (catch 'affected
+            (dolist (key selectric-affected-bindings-list)
+              (when (equal keys (kbd key))
+                (throw 'affected t))))
+      (selectric-move-sound))))
 
 ;;;###autoload
 (define-minor-mode selectric-mode
@@ -82,24 +83,11 @@ Selectric typewriter."
 
   (if selectric-mode
       (progn
-        ; Save the current bindings into a map
-        (selectric-save-bindings
-         selectric-affected-bindings-list selectric-saved-bindings)
-
-        ; Override the key bindings
-        (dolist (key selectric-affected-bindings-list)
-          (define-key selectric-mode-map (kbd key)
-            (lambda ()
-              (interactive)
-              (prog2
-                (selectric-move-sound)
-                (call-interactively (gethash key selectric-saved-bindings))))))
-
+        (add-hook 'pre-command-hook 'selectric-maybe-move-sound)
         (add-hook 'post-self-insert-hook 'selectric-type-sound)
-        ; (global-set-key [left] (noisy-move 'left-char))
         (selectric-type-sound))
     (progn
-      ; Whem we exit the mode, the original map is restored.
+      (remove-hook 'pre-command-hook 'selectric-maybe-move-sound)
       (remove-hook 'post-self-insert-hook 'selectric-type-sound)
       (selectric-move-sound)))
   )

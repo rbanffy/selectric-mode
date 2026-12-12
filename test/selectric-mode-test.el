@@ -19,7 +19,7 @@
   (dolist (file '("selectric-type.wav" "selectric-move.wav" "ping.wav"))
     (should (file-exists-p (expand-file-name file selectric-files-path)))))
 
-;; Enabling and disabling the global mode must not leak its insertion hook
+;; Enabling and disabling the global mode must not leak either sound hook
 ;; into later sessions; suppress audio because process playback is irrelevant.
 (ert-deftest selectric-mode-test-hook-lifecycle ()
   (let ((selectric-mode nil))
@@ -27,35 +27,39 @@
       (unwind-protect
           (progn
             (selectric-mode 1)
+            (should (memq #'selectric-maybe-move-sound pre-command-hook))
             (should (memq #'selectric-type-sound post-self-insert-hook))
             (selectric-mode -1)
+            (should-not (memq #'selectric-maybe-move-sound pre-command-hook))
             (should-not (memq #'selectric-type-sound post-self-insert-hook)))
         (selectric-mode -1)))))
 
-;; Overridden movement/deletion keys must still run the command that was
-;; bound before enabling the mode, and must add the carriage sound.
-(ert-deftest selectric-mode-test-forwards-affected-binding ()
+;; Sound hooks must observe affected keys without rebinding them, so major and
+;; buffer-local keymaps continue to control which command runs.
+(ert-deftest selectric-mode-test-preserves-local-binding ()
   (let ((selectric-mode nil)
         (selectric-test-original-command-called nil)
-        (sound-files nil)
-        (original-binding (global-key-binding (kbd "C-d"))))
-    (cl-letf (((symbol-function 'selectric-make-sound)
-               (lambda (file)
-                 (push file sound-files))))
-      (unwind-protect
-          (progn
-            (global-set-key (kbd "C-d") #'selectric-test-original-command)
+        (sound-files nil))
+    (unwind-protect
+        (with-temp-buffer
+          (local-set-key (kbd "C-d") #'selectric-test-original-command)
+          (cl-letf (((symbol-function 'selectric-make-sound)
+                     (lambda (file)
+                       (push file sound-files)))
+                    ((symbol-function 'this-single-command-keys)
+                     (lambda () (kbd "C-d"))))
             (selectric-mode 1)
             (setq sound-files nil)
-            (call-interactively
-             (lookup-key selectric-mode-map (kbd "C-d")))
+            (should (eq (key-binding (kbd "C-d"))
+                        #'selectric-test-original-command))
+            (selectric-maybe-move-sound)
+            (call-interactively (key-binding (kbd "C-d")))
             (should selectric-test-original-command-called)
             (should (equal (list (expand-file-name
                                   "selectric-move.wav"
                                   selectric-files-path))
-                           sound-files)))
-        (selectric-mode -1)
-        (global-set-key (kbd "C-d") original-binding)))))
+                           sound-files))))
+      (selectric-mode -1))))
 
 ;; At the fill column, an insertion should play the normal type sound followed
 ;; by the margin bell. The temp buffer supplies a deterministic column.
