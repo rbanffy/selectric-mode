@@ -60,10 +60,11 @@
 
 (defun selectric-make-sound (sound-file-name)
   "Play sound from file SOUND-FILE-NAME using platform-appropriate program."
-  (if-let* ((player (selectric-find-audio-player)))
-      (start-process "*Messages*" nil player sound-file-name)
-    (message "Selectric mode: audio player %s is not available"
-             (selectric-audio-player-command))))
+  (let ((player (selectric-find-audio-player)))
+    (if player
+        (start-process "*Messages*" nil player sound-file-name)
+      (message "Selectric mode: audio player %s is not available"
+               (selectric-audio-player-command)))))
 
 (defun selectric-type-sound ()
   "Make the sound of the printing element hitting the paper."
