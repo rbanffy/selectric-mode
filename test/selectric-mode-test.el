@@ -98,6 +98,23 @@
       (should-not (memq #'selectric-record-column pre-command-hook))
       (should-not (memq #'selectric-type-sound post-self-insert-hook)))))
 
+(ert-deftest selectric-mode-test-disables-when-player-becomes-unavailable ()
+  (let ((selectric-mode nil)
+        (player "/test/audio-player"))
+    (cl-letf (((symbol-function 'selectric-find-audio-player)
+               (lambda () player))
+              ((symbol-function 'start-process) #'ignore))
+      (unwind-protect
+          (progn
+            (selectric-mode 1)
+            (setq player nil)
+            (selectric-type-sound)
+            (should-not selectric-mode)
+            (should-not (memq #'selectric-maybe-move-sound pre-command-hook))
+            (should-not (memq #'selectric-record-column pre-command-hook))
+            (should-not (memq #'selectric-type-sound post-self-insert-hook)))
+        (selectric-mode -1)))))
+
 ;; Crossing the fill column should play the normal type sound followed by the
 ;; margin bell, even when a single insertion moves beyond the margin.
 (ert-deftest selectric-mode-test-type-sound-crosses-margin ()

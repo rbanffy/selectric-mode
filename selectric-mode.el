@@ -41,6 +41,9 @@
 
 (defvar selectric-mode-map (make-sparse-keymap) "Selectric mode's keymap.")
 
+(defvar selectric-mode nil
+  "Non-nil when Selectric mode is enabled.")
+
 (defvar selectric-affected-bindings-list
   '("<up>" "<down>" "<right>" "<left>" "DEL" "C-d")
   "The keys that make a carriage movement sound.")
@@ -58,11 +61,21 @@
   "Return the absolute path to the preferred audio player, or nil."
   (executable-find (selectric-audio-player-command)))
 
+(defun selectric-remove-hooks ()
+  "Remove the hooks that implement Selectric mode."
+  (remove-hook 'pre-command-hook 'selectric-maybe-move-sound)
+  (remove-hook 'pre-command-hook 'selectric-record-column)
+  (remove-hook 'post-self-insert-hook 'selectric-type-sound))
+
 (defun selectric-make-sound (sound-file-name)
   "Play sound from file SOUND-FILE-NAME using platform-appropriate program."
   (let ((player (selectric-find-audio-player)))
     (if player
         (start-process "*Messages*" nil player sound-file-name)
+      (when selectric-mode
+        (setq selectric-mode nil)
+        (selectric-remove-hooks)
+        (force-mode-line-update t))
       (message "Selectric mode: audio player %s is not available"
                (selectric-audio-player-command)))))
 
@@ -122,9 +135,7 @@ Selectric typewriter."
         (user-error "Selectric mode cannot start: audio player %s is not available"
                     (selectric-audio-player-command)))
     (progn
-      (remove-hook 'pre-command-hook 'selectric-maybe-move-sound)
-      (remove-hook 'pre-command-hook 'selectric-record-column)
-      (remove-hook 'post-self-insert-hook 'selectric-type-sound)
+      (selectric-remove-hooks)
       (selectric-move-sound)))
   )
 
