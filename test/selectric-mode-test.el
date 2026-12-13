@@ -13,6 +13,13 @@
   (interactive)
   (setq selectric-test-original-command-called t))
 
+(defmacro selectric-mode-test-with-player (&rest body)
+  "Run BODY as though the preferred audio player is available."
+  (declare (indent 0) (debug t))
+  `(cl-letf (((symbol-function 'selectric-find-audio-player)
+              (lambda () "/test/audio-player")))
+     ,@body))
+
 ;; The WAV files ship alongside the Lisp file, so verify that the package
 ;; remains usable when installed without relying on files outside the repo.
 (ert-deftest selectric-mode-test-assets-are-available ()
@@ -23,18 +30,19 @@
 ;; into later sessions; suppress audio because process playback is irrelevant.
 (ert-deftest selectric-mode-test-hook-lifecycle ()
   (let ((selectric-mode nil))
-    (cl-letf (((symbol-function 'selectric-make-sound) #'ignore))
-      (unwind-protect
-          (progn
-            (selectric-mode 1)
-            (should (memq #'selectric-maybe-move-sound pre-command-hook))
-            (should (memq #'selectric-record-column pre-command-hook))
-            (should (memq #'selectric-type-sound post-self-insert-hook))
-            (selectric-mode -1)
-            (should-not (memq #'selectric-maybe-move-sound pre-command-hook))
-            (should-not (memq #'selectric-record-column pre-command-hook))
-            (should-not (memq #'selectric-type-sound post-self-insert-hook)))
-        (selectric-mode -1)))))
+    (selectric-mode-test-with-player
+     (cl-letf (((symbol-function 'selectric-make-sound) #'ignore))
+       (unwind-protect
+           (progn
+             (selectric-mode 1)
+             (should (memq #'selectric-maybe-move-sound pre-command-hook))
+             (should (memq #'selectric-record-column pre-command-hook))
+             (should (memq #'selectric-type-sound post-self-insert-hook))
+             (selectric-mode -1)
+             (should-not (memq #'selectric-maybe-move-sound pre-command-hook))
+             (should-not (memq #'selectric-record-column pre-command-hook))
+             (should-not (memq #'selectric-type-sound post-self-insert-hook)))
+         (selectric-mode -1))))))
 
 ;; Sound hooks must observe affected keys without rebinding them, so major and
 ;; buffer-local keymaps continue to control which command runs.
@@ -42,41 +50,53 @@
   (let ((selectric-mode nil)
         (selectric-test-original-command-called nil)
         (sound-files nil))
-    (unwind-protect
-        (with-temp-buffer
-          (local-set-key (kbd "C-d") #'selectric-test-original-command)
-          (cl-letf (((symbol-function 'selectric-make-sound)
-                     (lambda (file)
-                       (push file sound-files)))
-                    ((symbol-function 'this-single-command-keys)
-                     (lambda () (kbd "C-d"))))
-            (selectric-mode 1)
-            (setq sound-files nil)
-            (should (eq (key-binding (kbd "C-d"))
-                        #'selectric-test-original-command))
-            (selectric-maybe-move-sound)
-            (call-interactively (key-binding (kbd "C-d")))
-            (should selectric-test-original-command-called)
-            (should (equal (list (expand-file-name
-                                  "selectric-move.wav"
-                                  selectric-files-path))
-                           sound-files))))
-      (selectric-mode -1))))
+    (selectric-mode-test-with-player
+     (cl-letf (((symbol-function 'selectric-make-sound)
+                (lambda (file)
+                  (push file sound-files)))
+               ((symbol-function 'this-single-command-keys)
+                (lambda () (kbd "C-d"))))
+       (unwind-protect
+           (with-temp-buffer
+             (local-set-key (kbd "C-d") #'selectric-test-original-command)
+             (selectric-mode 1)
+             (setq sound-files nil)
+             (should (eq (key-binding (kbd "C-d"))
+                         #'selectric-test-original-command))
+             (selectric-maybe-move-sound)
+             (call-interactively (key-binding (kbd "C-d")))
+             (should selectric-test-original-command-called)
+             (should (equal (list (expand-file-name
+                                   "selectric-move.wav"
+                                   selectric-files-path))
+                            sound-files)))
+         (selectric-mode -1))))))
 
 ;; Unbound affected keys must remain unbound.  Replaying a saved nil binding
 ;; with `call-interactively' used to fail when such a key was pressed.
 (ert-deftest selectric-mode-test-preserves-unbound-key ()
   (let ((selectric-mode nil)
         (selectric-affected-bindings-list '("<f13>")))
-    (cl-letf (((symbol-function 'selectric-make-sound) #'ignore))
-      (unwind-protect
-          (progn
-            (should-not (global-key-binding (kbd "<f13>")))
-            (selectric-mode 1)
-            (should-not (global-key-binding (kbd "<f13>")))
-            (selectric-mode -1)
-            (should-not (global-key-binding (kbd "<f13>"))))
-        (selectric-mode -1)))))
+    (selectric-mode-test-with-player
+     (cl-letf (((symbol-function 'selectric-make-sound) #'ignore))
+       (unwind-protect
+           (progn
+             (should-not (global-key-binding (kbd "<f13>")))
+             (selectric-mode 1)
+             (should-not (global-key-binding (kbd "<f13>")))
+             (selectric-mode -1)
+             (should-not (global-key-binding (kbd "<f13>"))))
+         (selectric-mode -1))))))
+
+(ert-deftest selectric-mode-test-does-not-activate-without-player ()
+  (let ((selectric-mode nil))
+    (cl-letf (((symbol-function 'selectric-find-audio-player)
+               (lambda () nil)))
+      (should-error (selectric-mode 1) :type 'user-error)
+      (should-not selectric-mode)
+      (should-not (memq #'selectric-maybe-move-sound pre-command-hook))
+      (should-not (memq #'selectric-record-column pre-command-hook))
+      (should-not (memq #'selectric-type-sound post-self-insert-hook)))))
 
 ;; Crossing the fill column should play the normal type sound followed by the
 ;; margin bell, even when a single insertion moves beyond the margin.

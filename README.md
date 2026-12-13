@@ -33,6 +33,8 @@ To install it, simply add it to your load-path, require it:
 And then activate/deactivate with M-x `selectric-mode`. When it's
 activated, you'll hear a typing sound for confirmation. When it
 deactivates, you'll hear a carriage movement sound instead.
+Selectric mode requires `afplay` on macOS or `aplay` on other platforms
+and will not activate when the required player is unavailable.
 
 By default, the margin bell rings when text crosses `fill-column`. Set
 `selectric-margin-bell` to `nil` to disable it.

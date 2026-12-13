@@ -48,11 +48,22 @@
 (defvar-local selectric--previous-column nil
   "Column where the current command started.")
 
+(defun selectric-audio-player-command ()
+  "Return the platform's preferred audio player command."
+  (if (eq system-type 'darwin)
+      "afplay"
+    "aplay"))
+
+(defun selectric-find-audio-player ()
+  "Return the absolute path to the preferred audio player, or nil."
+  (executable-find (selectric-audio-player-command)))
+
 (defun selectric-make-sound (sound-file-name)
   "Play sound from file SOUND-FILE-NAME using platform-appropriate program."
-  (if (eq system-type 'darwin)
-      (start-process "*Messages*" nil "afplay" sound-file-name)
-    (start-process "*Messages*" nil "aplay" sound-file-name)))
+  (if-let* ((player (selectric-find-audio-player)))
+      (start-process "*Messages*" nil player sound-file-name)
+    (message "Selectric mode: audio player %s is not available"
+             (selectric-audio-player-command))))
 
 (defun selectric-type-sound ()
   "Make the sound of the printing element hitting the paper."
@@ -100,11 +111,15 @@ Selectric typewriter."
   :keymap selectric-mode-map
 
   (if selectric-mode
-      (progn
-        (add-hook 'pre-command-hook 'selectric-maybe-move-sound)
-        (add-hook 'pre-command-hook 'selectric-record-column)
-        (add-hook 'post-self-insert-hook 'selectric-type-sound)
-        (selectric-type-sound))
+      (if (selectric-find-audio-player)
+          (progn
+            (add-hook 'pre-command-hook 'selectric-maybe-move-sound)
+            (add-hook 'pre-command-hook 'selectric-record-column)
+            (add-hook 'post-self-insert-hook 'selectric-type-sound)
+            (selectric-type-sound))
+        (setq selectric-mode nil)
+        (user-error "Selectric mode cannot start: audio player %s is not available"
+                    (selectric-audio-player-command)))
     (progn
       (remove-hook 'pre-command-hook 'selectric-maybe-move-sound)
       (remove-hook 'pre-command-hook 'selectric-record-column)
