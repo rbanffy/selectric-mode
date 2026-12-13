@@ -130,6 +130,7 @@ Selectric typewriter."
             (add-hook 'pre-command-hook 'selectric-maybe-move-sound)
             (add-hook 'pre-command-hook 'selectric-record-column)
             (add-hook 'post-self-insert-hook 'selectric-type-sound)
+            (selectric-record-column)
             (selectric-type-sound))
         (setq selectric-mode nil)
         (selectric-remove-hooks)
