@@ -132,6 +132,8 @@ Selectric typewriter."
             (add-hook 'post-self-insert-hook 'selectric-type-sound)
             (selectric-type-sound))
         (setq selectric-mode nil)
+        (selectric-remove-hooks)
+        (force-mode-line-update t)
         (user-error "Selectric mode cannot start: audio player %s is not available"
                     (selectric-audio-player-command)))
     (progn

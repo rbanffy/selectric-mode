@@ -98,6 +98,23 @@
       (should-not (memq #'selectric-record-column pre-command-hook))
       (should-not (memq #'selectric-type-sound post-self-insert-hook)))))
 
+(ert-deftest selectric-mode-test-failed-reenable-removes-existing-hooks ()
+  (let ((selectric-mode nil)
+        (player "/test/audio-player"))
+    (cl-letf (((symbol-function 'selectric-find-audio-player)
+               (lambda () player))
+              ((symbol-function 'selectric-make-sound) #'ignore))
+      (unwind-protect
+          (progn
+            (selectric-mode 1)
+            (setq player nil)
+            (should-error (selectric-mode 1) :type 'user-error)
+            (should-not selectric-mode)
+            (should-not (memq #'selectric-maybe-move-sound pre-command-hook))
+            (should-not (memq #'selectric-record-column pre-command-hook))
+            (should-not (memq #'selectric-type-sound post-self-insert-hook)))
+        (selectric-mode -1)))))
+
 (ert-deftest selectric-mode-test-disables-when-player-becomes-unavailable ()
   (let ((selectric-mode nil)
         (player "/test/audio-player"))
