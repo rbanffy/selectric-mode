@@ -23,6 +23,7 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
